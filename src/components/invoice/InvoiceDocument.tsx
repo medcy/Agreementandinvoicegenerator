@@ -1,20 +1,34 @@
 import React, { useState } from 'react';
-import type { InvoiceData } from '../../types/invoice';
+import type { CompanyProfileOverrides, InvoiceData } from '../../types/invoice';
+import {
+  formatWebsiteDisplay,
+  getCompanyProfile,
+  syncNotesContactEmail
+} from '../../config/companyProfiles.config';
 import { Mail, Phone, Globe, MapPin, Landmark, FileText, PenTool } from 'lucide-react';
 import { CustomerSignatureModal } from './CustomerSignatureModal';
 
 interface Props {
   doc: InvoiceData;
+  companyOverrides?: CompanyProfileOverrides;
   isEditable?: boolean;
   onCustomerSignatureChange?: (sigData: string) => void;
 }
 
 export const InvoiceDocument: React.FC<Props> = ({ 
   doc, 
+  companyOverrides,
   isEditable = false,
   onCustomerSignatureChange
 }) => {
   const [isCustModalOpen, setIsCustModalOpen] = useState(false);
+  const activeProfile = getCompanyProfile(doc.companyId, companyOverrides);
+  const websiteDisplay = formatWebsiteDisplay(activeProfile.website);
+  const pillContacts = [
+    websiteDisplay ? `🌐 ${websiteDisplay}` : null,
+    activeProfile.email ? `✉ ${activeProfile.email}` : null,
+    activeProfile.phone ? `☎ ${activeProfile.phone}` : null
+  ].filter(Boolean) as string[];
   // Format currency with Indian comma separators
   const formatCurrency = (val: number) => {
     return new Intl.NumberFormat('en-IN', {
@@ -42,11 +56,12 @@ export const InvoiceDocument: React.FC<Props> = ({
       <header className="invoice-header-row">
         {/* Left Column: Brand & Bill To Info */}
         <div className="invoice-left-col">
-          <div className="invoice-brand-block">
+          <div className="invoice-brand-block" key={`brand-${activeProfile.id}`}>
             <div className="invoice-brand-logo-wrap">
               <img 
-                src="/invoice-medcy-logo.png" 
-                alt="MEDCY HEALTH TECH" 
+                key={activeProfile.logoPath}
+                src={activeProfile.logoPath} 
+                alt={activeProfile.companyName} 
                 className="invoice-logo-img" 
                 onError={(e) => {
                   // Graceful fallback to CSS stylized logo if image is blocked
@@ -57,32 +72,40 @@ export const InvoiceDocument: React.FC<Props> = ({
                 }}
               />
               <div className="invoice-logo-fallback" style={{ display: 'none' }}>
-                <div className="medcy-fallback-title">MEDCY</div>
-                <div className="medcy-fallback-sub">H E A L T H &nbsp; T E C H</div>
+                <div className="medcy-fallback-title">{activeProfile.companyName}</div>
+                <div className="medcy-fallback-sub">{activeProfile.subtitle}</div>
               </div>
             </div>
 
             <div className="invoice-provider-subbrand">
-              {doc.provider.brandName}
+              {activeProfile.headerTitle}
             </div>
 
             <div className="invoice-provider-contacts">
-              <div className="contact-line">
-                <Mail size={12} className="contact-icon" />
-                <span>{doc.provider.email}</span>
-              </div>
-              <div className="contact-line">
-                <Phone size={12} className="contact-icon" />
-                <span>{doc.provider.phone}</span>
-              </div>
-              <div className="contact-line">
-                <Globe size={12} className="contact-icon" />
-                <span>{doc.provider.website.replace('https://', '').replace('/', '')}</span>
-              </div>
-              <div className="contact-line address-line">
-                <MapPin size={12} className="contact-icon" />
-                <span>{doc.provider.address}</span>
-              </div>
+              {activeProfile.email && (
+                <div className="contact-line">
+                  <Mail size={12} className="contact-icon" />
+                  <span>{activeProfile.email}</span>
+                </div>
+              )}
+              {activeProfile.phone && (
+                <div className="contact-line">
+                  <Phone size={12} className="contact-icon" />
+                  <span>{activeProfile.phone}</span>
+                </div>
+              )}
+              {websiteDisplay && (
+                <div className="contact-line">
+                  <Globe size={12} className="contact-icon" />
+                  <span>{websiteDisplay}</span>
+                </div>
+              )}
+              {activeProfile.address && (
+                <div className="contact-line address-line">
+                  <MapPin size={12} className="contact-icon" />
+                  <span>{activeProfile.address}</span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -129,9 +152,11 @@ export const InvoiceDocument: React.FC<Props> = ({
 
         {/* Right: Tagline & Tax Invoice Metadata Card */}
         <div className="invoice-meta-block">
-          <div className="invoice-top-tagline">
-            {doc.provider.tagline}
-          </div>
+          {activeProfile.tagline && (
+            <div className="invoice-top-tagline">
+              {activeProfile.tagline}
+            </div>
+          )}
 
           <div className="invoice-meta-card">
             <div className="invoice-meta-header">
@@ -217,10 +242,10 @@ export const InvoiceDocument: React.FC<Props> = ({
       {/* 4. Notes & Calculated Totals Summary */}
       <section className="invoice-totals-section">
         {/* Left: Notes & Amount in Words */}
-        <div className="invoice-notes-block">
+        <div className="invoice-notes-block" key={`notes-${activeProfile.id}`}>
           <div className="notes-heading">Notes:</div>
           <div className="notes-list">
-            {doc.notes.map((note, idx) => (
+            {syncNotesContactEmail(doc.notes, activeProfile.email).map((note, idx) => (
               <div key={idx} className="note-line">{note}</div>
             ))}
           </div>
@@ -353,17 +378,19 @@ export const InvoiceDocument: React.FC<Props> = ({
             <div className="sign-company-name">{doc.signatoryFor}</div>
             
             <div className="signature-graphics-box">
-              {doc.showStamp ? (
+              {doc.showStamp && activeProfile.hasOfficialStamp && activeProfile.stampSignaturePath ? (
                 <img 
-                  src="/invoice-authorized-sign.png" 
-                  alt="Company Stamp & Signature" 
+                  key={activeProfile.stampSignaturePath}
+                  src={activeProfile.stampSignaturePath} 
+                  alt={`${activeProfile.companyName} Stamp & Signature`} 
                   className="invoice-stamp-img"
                   onError={(e) => { e.currentTarget.style.display = 'none'; }}
                 />
               ) : (
                 <img 
-                  src="/invoice-signature.png" 
-                  alt="Authorized Signature" 
+                  key={activeProfile.authorizedSignaturePath}
+                  src={activeProfile.authorizedSignaturePath} 
+                  alt={`${activeProfile.companyName} Authorized Signature`} 
                   className="invoice-signature-only-img"
                   onError={(e) => { e.currentTarget.style.display = 'none'; }}
                 />
@@ -376,17 +403,20 @@ export const InvoiceDocument: React.FC<Props> = ({
       </section>
 
       {/* 6. Bottom Banner Pill */}
-      <footer className="invoice-bottom-pill">
+      <footer className="invoice-bottom-pill" key={`footer-${activeProfile.id}`}>
         <div className="pill-contact-links">
-          <span>🌐 {doc.provider.website}</span>
-          <span className="pill-sep">|</span>
-          <span>✉ {doc.provider.email}</span>
-          <span className="pill-sep">|</span>
-          <span>☎ {doc.provider.phone}</span>
+          {pillContacts.map((item, idx) => (
+            <React.Fragment key={idx}>
+              {idx > 0 && <span className="pill-sep">|</span>}
+              <span>{item}</span>
+            </React.Fragment>
+          ))}
         </div>
-        <div className="pill-brand-motto">
-          ATTRACT &bull; ENGAGE &bull; GROW
-        </div>
+        {activeProfile.motto && (
+          <div className="pill-brand-motto">
+            {activeProfile.motto}
+          </div>
+        )}
       </footer>
     </div>
 

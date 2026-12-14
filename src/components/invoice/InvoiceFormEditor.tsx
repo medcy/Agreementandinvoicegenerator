@@ -1,6 +1,20 @@
 import React, { useState } from 'react';
-import type { InvoiceData, InvoiceItem } from '../../types/invoice';
+import type {
+  CompanyProfileId,
+  CompanyProfileOverrides,
+  InvoiceData,
+  InvoiceItem
+} from '../../types/invoice';
 import { formatInrWords } from '../../utils/numberToWords';
+import {
+  applyCompanyProfileToInvoice,
+  DEFAULT_COMPANY_ID,
+  getCompanyProfile
+} from '../../config/companyProfiles.config';
+import {
+  normalizeSelectedServices,
+  syncDescriptionWithServices
+} from '../../config/invoiceServices.config';
 import { 
   Building2, 
   Receipt, 
@@ -16,15 +30,31 @@ import {
   X
 } from 'lucide-react';
 import { CustomerSignatureModal } from './CustomerSignatureModal';
+import { CompanyProfileSelector } from './CompanyProfileSelector';
+import { ServiceMultiSelect } from './ServiceMultiSelect';
 
 interface Props {
   doc: InvoiceData;
   onChange: (updated: InvoiceData) => void;
+  companyOverrides: CompanyProfileOverrides;
+  onUpdateCompanyOverrides: (updated: CompanyProfileOverrides) => void;
 }
 
-export const InvoiceFormEditor: React.FC<Props> = ({ doc, onChange }) => {
+export const InvoiceFormEditor: React.FC<Props> = ({
+  doc,
+  onChange,
+  companyOverrides,
+  onUpdateCompanyOverrides
+}) => {
   const [activeTab, setActiveTab] = useState<'client' | 'items' | 'payment' | 'terms'>('client');
   const [isCustSignModalOpen, setIsCustSignModalOpen] = useState<boolean>(false);
+
+  const activeCompanyId = doc.companyId || DEFAULT_COMPANY_ID;
+  const activeProfile = getCompanyProfile(activeCompanyId, companyOverrides);
+
+  const handleSelectCompany = (companyId: CompanyProfileId) => {
+    onChange(applyCompanyProfileToInvoice(doc, companyId, companyOverrides));
+  };
 
   // Helper to update client info
   const handleClientChange = (field: keyof InvoiceData['clientInfo'], value: string) => {
@@ -115,11 +145,36 @@ export const InvoiceFormEditor: React.FC<Props> = ({ doc, onChange }) => {
     });
   };
 
+  // Update selected services and auto-populate Description of Service
+  const handleItemServicesChange = (index: number, nextServices: string[]) => {
+    const updatedItems = [...doc.items];
+    const current = updatedItems[index];
+    const prevSelected = current.selectedServices || [];
+    const normalized = normalizeSelectedServices(nextServices);
+    const nextDescription = syncDescriptionWithServices(
+      current.description,
+      prevSelected,
+      normalized
+    );
+
+    updatedItems[index] = {
+      ...current,
+      selectedServices: normalized,
+      description: nextDescription
+    };
+
+    onChange({
+      ...doc,
+      items: updatedItems
+    });
+  };
+
   // Add a new line item
   const handleAddItem = () => {
     const newItem: InvoiceItem = {
       id: `item-${Date.now()}`,
       sNo: doc.items.length + 1,
+      selectedServices: [],
       description: 'Digital Marketing & Social Media Management Services',
       qty: '1',
       rate: 15000,
@@ -159,6 +214,14 @@ export const InvoiceFormEditor: React.FC<Props> = ({ doc, onChange }) => {
 
   return (
     <div className="invoice-editor-pane">
+      {/* Dynamic Company Profile Selector */}
+      <CompanyProfileSelector
+        selectedCompanyId={activeCompanyId}
+        overrides={companyOverrides}
+        onSelectCompany={handleSelectCompany}
+        onUpdateOverrides={onUpdateCompanyOverrides}
+      />
+
       {/* Editor Sub-Tabs Navigation */}
       <nav className="invoice-editor-tabs">
         <button
@@ -417,10 +480,14 @@ export const InvoiceFormEditor: React.FC<Props> = ({ doc, onChange }) => {
 
                   <div className="form-field-group">
                     <label className="field-label">Description of Service</label>
+                    <ServiceMultiSelect
+                      selectedServices={item.selectedServices || []}
+                      onChange={(nextServices) => handleItemServicesChange(idx, nextServices)}
+                    />
                     <textarea
                       className="form-textarea desc-textarea"
                       rows={3}
-                      placeholder="e.g. Website Development & Maintenance, Local SEO & Google Business Profile Management, Ads Management"
+                      placeholder="Select services above or enter custom service details..."
                       value={item.description}
                       onChange={(e) => handleItemChange(idx, 'description', e.target.value)}
                     />
@@ -556,7 +623,7 @@ export const InvoiceFormEditor: React.FC<Props> = ({ doc, onChange }) => {
               <h3>Payment & Bank Instructions (Image 3)</h3>
             </div>
             <p className="form-section-hint">
-              These details are prominently presented in the bottom-left payment card of the invoice.
+              Auto-populated from <strong>{activeProfile.companyName}</strong> and displayed in the bottom-left Payment Details card of the invoice.
             </p>
 
             <div className="form-grid-2col">
@@ -565,7 +632,7 @@ export const InvoiceFormEditor: React.FC<Props> = ({ doc, onChange }) => {
                 <input
                   type="text"
                   className="form-input"
-                  placeholder="e.g. ICICI"
+                  placeholder={`e.g. ${activeProfile.paymentDetails.bankName}`}
                   value={doc.paymentDetails.bankName}
                   onChange={(e) => handlePaymentChange('bankName', e.target.value)}
                 />
@@ -576,7 +643,7 @@ export const InvoiceFormEditor: React.FC<Props> = ({ doc, onChange }) => {
                 <input
                   type="text"
                   className="form-input"
-                  placeholder="e.g. MEDCY HEALTH TECH PRIVATE LIMITED"
+                  placeholder={`e.g. ${activeProfile.paymentDetails.accountName}`}
                   value={doc.paymentDetails.accountName}
                   onChange={(e) => handlePaymentChange('accountName', e.target.value)}
                 />
@@ -587,7 +654,7 @@ export const InvoiceFormEditor: React.FC<Props> = ({ doc, onChange }) => {
                 <input
                   type="text"
                   className="form-input"
-                  placeholder="e.g. 631605013978"
+                  placeholder={`e.g. ${activeProfile.paymentDetails.accountNumber}`}
                   value={doc.paymentDetails.accountNumber}
                   onChange={(e) => handlePaymentChange('accountNumber', e.target.value)}
                 />
@@ -598,7 +665,7 @@ export const InvoiceFormEditor: React.FC<Props> = ({ doc, onChange }) => {
                 <input
                   type="text"
                   className="form-input"
-                  placeholder="e.g. ICIC0006316"
+                  placeholder={`e.g. ${activeProfile.paymentDetails.ifscCode}`}
                   value={doc.paymentDetails.ifscCode}
                   onChange={(e) => handlePaymentChange('ifscCode', e.target.value)}
                 />
@@ -609,7 +676,7 @@ export const InvoiceFormEditor: React.FC<Props> = ({ doc, onChange }) => {
                 <input
                   type="text"
                   className="form-input"
-                  placeholder="e.g. medcy89522.ibz@icici"
+                  placeholder={`e.g. ${activeProfile.paymentDetails.upiId}`}
                   value={doc.paymentDetails.upiId}
                   onChange={(e) => handlePaymentChange('upiId', e.target.value)}
                 />
@@ -706,7 +773,7 @@ export const InvoiceFormEditor: React.FC<Props> = ({ doc, onChange }) => {
                     checked={doc.showStamp}
                     onChange={(e) => onChange({ ...doc, showStamp: e.target.checked })}
                   />
-                  <span>Display Official Medcy Health Tech Seal & Digital Signature</span>
+                  <span>Display Official {activeProfile.companyName} Seal &amp; Digital Signature</span>
                 </label>
               </div>
             </div>

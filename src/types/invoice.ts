@@ -22,6 +22,7 @@ export interface InvoiceMeta {
 export interface InvoiceItem {
   id: string;
   sNo: number;
+  selectedServices?: string[];
   description: string;
   qty: string;
   rate: number;
@@ -49,19 +50,49 @@ export interface InvoiceTotals {
   amountInWords: string;
 }
 
+export type CompanyProfileId = 'medcy' | 'ottobon';
+
+export interface CompanyProfile {
+  id: CompanyProfileId;
+  companyName: string;
+  subtitle: string;
+  headerTitle: string;
+  logoPath: string;
+  email: string;
+  phone: string;
+  website?: string;
+  address: string;
+  tagline?: string;
+  motto?: string;
+  signatoryFor: string;
+  hasOfficialStamp: boolean;
+  authorizedSignaturePath: string;
+  stampSignaturePath?: string;
+  paymentDetails: InvoicePaymentDetails;
+}
+
+export interface CompanyProfileOverride {
+  logoPath?: string;
+  website?: string;
+}
+
+export type CompanyProfileOverrides = Partial<Record<CompanyProfileId, CompanyProfileOverride>>;
+
 export interface InvoiceProviderDetails {
   brandName: string;
   companyName: string;
-  tagline: string;
-  subTagline: string;
+  logoPath?: string;
+  tagline?: string;
+  subTagline?: string;
   email: string;
   phone: string;
-  website: string;
+  website?: string;
   address: string;
 }
 
 export interface InvoiceData {
   id: string;
+  companyId?: CompanyProfileId;
   clientInfo: InvoiceClientInfo;
   meta: InvoiceMeta;
   items: InvoiceItem[];

@@ -1,8 +1,17 @@
 import { useState, useEffect, useRef } from 'react';
 import type { DocumentData } from './types/document';
-import type { InvoiceData } from './types/invoice';
+import type { CompanyProfileOverrides, InvoiceData } from './types/invoice';
 import { DEFAULT_DOCUMENT_DATA } from './config/offerings.config';
 import { DEFAULT_INVOICE_DATA, BLANK_INVOICE_DATA } from './config/invoice.config';
+import {
+  COMPANY_PROFILES,
+  DEFAULT_COMPANY_ID,
+  getCompanyProfile,
+  loadCompanyProfileOverrides,
+  saveCompanyProfileOverrides,
+  syncNotesContactEmail,
+  toInvoiceProviderDetails
+} from './config/companyProfiles.config';
 import { Step1ClientInfo } from './components/wizard/Step1ClientInfo';
 import { Step2Offerings } from './components/wizard/Step2Offerings';
 import { Step3OfferingDetails } from './components/wizard/Step3OfferingDetails';
@@ -78,18 +87,60 @@ export const App: React.FC = () => {
     return DEFAULT_DOCUMENT_DATA;
   });
 
+  // Company Profile Overrides (Admin custom logos / optional website)
+  const [companyOverrides, setCompanyOverrides] = useState<CompanyProfileOverrides>(() => {
+    return loadCompanyProfileOverrides();
+  });
+
+  useEffect(() => {
+    saveCompanyProfileOverrides(companyOverrides);
+  }, [companyOverrides]);
+
   // Tax Invoice State
   const [invoiceDoc, setInvoiceDoc] = useState<InvoiceData>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY_INVOICE);
       if (saved) {
-        return JSON.parse(saved);
+        const parsed: InvoiceData = JSON.parse(saved);
+        const companyId = parsed.companyId || DEFAULT_COMPANY_ID;
+        const expectedProfile = COMPANY_PROFILES[companyId] || COMPANY_PROFILES[DEFAULT_COMPANY_ID];
+        const otherProfile =
+          companyId === 'ottobon' ? COMPANY_PROFILES.medcy : COMPANY_PROFILES.ottobon;
+        const hasMixedBankDetails =
+          parsed.paymentDetails?.accountNumber === otherProfile.paymentDetails.accountNumber;
+        const needsOttobonSignatoryUpdate =
+          companyId === 'ottobon' && parsed.signatoryFor === 'For Ottobon';
+
+        return {
+          ...parsed,
+          companyId,
+          notes: Array.isArray(parsed.notes)
+            ? syncNotesContactEmail(parsed.notes, expectedProfile.email)
+            : parsed.notes,
+          signatoryFor: needsOttobonSignatoryUpdate
+            ? expectedProfile.signatoryFor
+            : parsed.signatoryFor,
+          paymentDetails: hasMixedBankDetails
+            ? { ...expectedProfile.paymentDetails }
+            : parsed.paymentDetails
+        };
       }
     } catch (e) {
       console.error('Failed to parse saved invoice state:', e);
     }
     return DEFAULT_INVOICE_DATA;
   });
+
+  const handleUpdateCompanyOverrides = (nextOverrides: CompanyProfileOverrides) => {
+    setCompanyOverrides(nextOverrides);
+    setInvoiceDoc((prev) => {
+      const profile = getCompanyProfile(prev.companyId || DEFAULT_COMPANY_ID, nextOverrides);
+      return {
+        ...prev,
+        provider: toInvoiceProviderDetails(profile)
+      };
+    });
+  };
 
   // UI state for dual-pane views
   const [activeStep, setActiveStep] = useState<number>(1);
@@ -719,6 +770,8 @@ export const App: React.FC = () => {
                 <InvoiceFormEditor
                   doc={invoiceDoc}
                   onChange={(updated) => setInvoiceDoc({ ...updated, updatedAt: new Date().toISOString() })}
+                  companyOverrides={companyOverrides}
+                  onUpdateCompanyOverrides={handleUpdateCompanyOverrides}
                 />
               )}
             </section>
@@ -796,6 +849,7 @@ export const App: React.FC = () => {
                 <InvoiceDocument 
                   key={`inv-${previewResetKey}`} 
                   doc={invoiceDoc} 
+                  companyOverrides={companyOverrides}
                   isEditable={isLiveEditMode}
                   onCustomerSignatureChange={(sigData) => {
                     setInvoiceDoc(prev => ({ ...prev, customerSignatureData: sigData }));

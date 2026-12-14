@@ -1,8 +1,18 @@
 import type { InvoiceData } from '../types/invoice';
 import { formatInrWords } from '../utils/numberToWords';
+import {
+  COMPANY_PROFILES,
+  DEFAULT_COMPANY_ID,
+  getDefaultQueryNote,
+  toInvoiceProviderDetails
+} from './companyProfiles.config';
+
+const DEFAULT_PROVIDER = toInvoiceProviderDetails(COMPANY_PROFILES[DEFAULT_COMPANY_ID]);
+const DEFAULT_PAYMENT_DETAILS = { ...COMPANY_PROFILES[DEFAULT_COMPANY_ID].paymentDetails };
 
 export const DEFAULT_INVOICE_DATA: InvoiceData = {
   id: 'inv-vizag-ivf-aug2026',
+  companyId: DEFAULT_COMPANY_ID,
   clientInfo: {
     customerName: 'Vizag IVF Centre',
     address: '29-2-42/213, opp. Veterinary Hospital Judge Court, Prakasaraopeta, Nehru Nagar, Ram Nagar,\nVisakhapatnam, Andhra Pradesh 530020',
@@ -44,27 +54,12 @@ export const DEFAULT_INVOICE_DATA: InvoiceData = {
     totalAmount: 30000,
     amountInWords: 'Indian Rupees : Thirty Thousand Rupees Only'
   },
-  paymentDetails: {
-    bankName: 'ICICI',
-    accountName: 'MEDCY HEALTH TECH PRIVATE LIMITED',
-    accountNumber: '631605013978',
-    ifscCode: 'ICIC0006316',
-    upiId: 'medcy89522.ibz@icici'
-  },
-  provider: {
-    brandName: 'DIGITAL MARKETING SERVICES(SBLOOM)',
-    companyName: 'MEDCY HEALTH TECH',
-    tagline: 'AI-NATIVE HEALTHCARE SOLUTIONS FOR A BRIGHTER TOMORROW',
-    subTagline: 'Partnering for Healthcare Excellence',
-    email: 'hr@medcytech.com',
-    phone: '+91 9989978418',
-    website: 'https://marketing.ottobon.in/',
-    address: 'Q887+M98 Health City Chinnagadili, Plot 9A, Chinna Gadhili, Arilova, Visakhapatnam, Andhra Pradesh 530040'
-  },
+  paymentDetails: DEFAULT_PAYMENT_DETAILS,
+  provider: DEFAULT_PROVIDER,
   notes: [
     '1. This invoice is for services rendered during August 2026.',
     '2. Services are provided as per the agreed scope and proposal.',
-    '3. For any queries, please contact us at academy@ottobon.in.'
+    getDefaultQueryNote(COMPANY_PROFILES[DEFAULT_COMPANY_ID].email)
   ],
   terms: [
     '1. Payment shall be made within 10 days from the date of invoice.',
@@ -73,7 +68,7 @@ export const DEFAULT_INVOICE_DATA: InvoiceData = {
     '4. Disputes, if any, shall be subject to the jurisdiction of Visakhapatnam, Andhra Pradesh.',
     '5. This is a system-generated invoice and does not require a physical signature.'
   ],
-  signatoryFor: 'For Medcy Health Tech Pvt Ltd',
+  signatoryFor: COMPANY_PROFILES[DEFAULT_COMPANY_ID].signatoryFor,
   signatoryTitle: 'Authorized Signatory',
   showStamp: true,
   showCustomerSignature: true,
@@ -84,6 +79,7 @@ export const DEFAULT_INVOICE_DATA: InvoiceData = {
 
 export const BLANK_INVOICE_DATA: InvoiceData = {
   id: `inv-${Date.now()}`,
+  companyId: DEFAULT_COMPANY_ID,
   clientInfo: {
     customerName: '',
     address: '',
@@ -125,27 +121,12 @@ export const BLANK_INVOICE_DATA: InvoiceData = {
     totalAmount: 0,
     amountInWords: formatInrWords(0)
   },
-  paymentDetails: {
-    bankName: 'ICICI',
-    accountName: 'MEDCY HEALTH TECH PRIVATE LIMITED',
-    accountNumber: '631605013978',
-    ifscCode: 'ICIC0006316',
-    upiId: 'medcy89522.ibz@icici'
-  },
-  provider: {
-    brandName: 'DIGITAL MARKETING SERVICES(SBLOOM)',
-    companyName: 'MEDCY HEALTH TECH',
-    tagline: 'AI-NATIVE HEALTHCARE SOLUTIONS FOR A BRIGHTER TOMORROW',
-    subTagline: 'Partnering for Healthcare Excellence',
-    email: 'hr@medcytech.com',
-    phone: '+91 9989978418',
-    website: 'https://marketing.ottobon.in/',
-    address: 'Q887+M98 Health City Chinnagadili, Plot 9A, Chinna Gadhili, Arilova, Visakhapatnam, Andhra Pradesh 530040'
-  },
+  paymentDetails: DEFAULT_PAYMENT_DETAILS,
+  provider: DEFAULT_PROVIDER,
   notes: [
     '1. This invoice is for services rendered during current billing period.',
     '2. Services are provided as per the agreed scope and proposal.',
-    '3. For any queries, please contact us at academy@ottobon.in.'
+    getDefaultQueryNote(COMPANY_PROFILES[DEFAULT_COMPANY_ID].email)
   ],
   terms: [
     '1. Payment shall be made within 10 days from the date of invoice.',
@@ -154,7 +135,7 @@ export const BLANK_INVOICE_DATA: InvoiceData = {
     '4. Disputes, if any, shall be subject to the jurisdiction of Visakhapatnam, Andhra Pradesh.',
     '5. This is a system-generated invoice and does not require a physical signature.'
   ],
-  signatoryFor: 'For Medcy Health Tech Pvt Ltd',
+  signatoryFor: COMPANY_PROFILES[DEFAULT_COMPANY_ID].signatoryFor,
   signatoryTitle: 'Authorized Signatory',
   showStamp: true,
   showCustomerSignature: true,
