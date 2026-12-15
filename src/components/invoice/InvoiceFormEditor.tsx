@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type {
+  ClientDirectoryEntry,
   CompanyProfileId,
   CompanyProfileOverrides,
   InvoiceData,
@@ -11,6 +12,10 @@ import {
   DEFAULT_COMPANY_ID,
   getCompanyProfile
 } from '../../config/companyProfiles.config';
+import {
+  applyClientToInvoice,
+  getClientDirectory
+} from '../../config/clientDirectory.config';
 import {
   normalizeSelectedServices,
   syncDescriptionWithServices
@@ -31,6 +36,7 @@ import {
 } from 'lucide-react';
 import { CustomerSignatureModal } from './CustomerSignatureModal';
 import { CompanyProfileSelector } from './CompanyProfileSelector';
+import { ClientDirectorySelector } from './ClientDirectorySelector';
 import { ServiceMultiSelect } from './ServiceMultiSelect';
 
 interface Props {
@@ -51,9 +57,14 @@ export const InvoiceFormEditor: React.FC<Props> = ({
 
   const activeCompanyId = doc.companyId || DEFAULT_COMPANY_ID;
   const activeProfile = getCompanyProfile(activeCompanyId, companyOverrides);
+  const companyClients = getClientDirectory(activeCompanyId);
 
   const handleSelectCompany = (companyId: CompanyProfileId) => {
     onChange(applyCompanyProfileToInvoice(doc, companyId, companyOverrides));
+  };
+
+  const handleSelectClient = (client: ClientDirectoryEntry) => {
+    onChange(applyClientToInvoice(doc, client));
   };
 
   // Helper to update client info
@@ -222,6 +233,16 @@ export const InvoiceFormEditor: React.FC<Props> = ({
         onUpdateOverrides={onUpdateCompanyOverrides}
       />
 
+      {/* Company-Scoped Client Directory (Medcy / Ottobon) */}
+      {companyClients.length > 0 && (
+        <ClientDirectorySelector
+          key={activeCompanyId}
+          clients={companyClients}
+          clientInfo={doc.clientInfo}
+          onSelectClient={handleSelectClient}
+        />
+      )}
+
       {/* Editor Sub-Tabs Navigation */}
       <nav className="invoice-editor-tabs">
         <button
@@ -286,7 +307,9 @@ export const InvoiceFormEditor: React.FC<Props> = ({
               </div>
 
               <div className="form-field-group full-width">
-                <label className="field-label">Primary Hospital Address</label>
+                <label className="field-label">
+                  {activeCompanyId === 'ottobon' ? 'Billing Address' : 'Primary / Billing Address'}
+                </label>
                 <textarea
                   className="form-textarea address-textarea"
                   rows={3}

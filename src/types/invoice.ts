@@ -52,6 +52,15 @@ export interface InvoiceTotals {
 
 export type CompanyProfileId = 'medcy' | 'ottobon';
 
+export interface ClientDirectoryEntry {
+  id: string;
+  organizationName: string;
+  contactPerson: string;
+  phone: string;
+  email: string;
+  billingAddress: string;
+}
+
 export interface CompanyProfile {
   id: CompanyProfileId;
   companyName: string;
